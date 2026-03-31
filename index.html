@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数秘術 - あなたの運命数を知る</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@400;700;900&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1208;
+    --gold: #c9a84c;
+    --gold-light: #e8d08a;
+    --cream: #f5f0e8;
+    --deep: #2c1810;
+    --muted: #7a6a5a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--ink);
+    color: var(--cream);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+  }
+
+  /* 背景の星/粒子 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse at 20% 20%, rgba(201,168,76,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(201,168,76,0.05) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 480px;
+    padding: 24px 20px;
+    position: relative;
+  }
+
+  /* プログレスバー */
+  .progress-wrap {
+    margin-bottom: 32px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards;
+  }
+
+  .progress-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    margin-bottom: 8px;
+    text-align: right;
+  }
+
+  .progress-bar {
+    height: 2px;
+    background: rgba(201,168,76,0.15);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    border-radius: 1px;
+    transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* カード */
+  .card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 4px;
+    padding: 40px 32px;
+    position: relative;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.1s forwards;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 60px; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  .step-num {
+    font-size: 10px;
+    color: var(--gold);
+    letter-spacing: 0.3em;
+    margin-bottom: 20px;
+    opacity: 0.7;
+  }
+
+  .question {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: 22px;
+    line-height: 1.6;
+    color: var(--cream);
+    margin-bottom: 32px;
+  }
+
+  .question em {
+    color: var(--gold-light);
+    font-style: normal;
+  }
+
+  /* 選択肢 */
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .option {
+    padding: 16px 20px;
+    border: 1px solid rgba(201,168,76,0.25);
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 15px;
+    color: rgba(245,240,232,0.85);
+    background: rgba(255,255,255,0.02);
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .option::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(201,168,76,0.08), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .option:hover {
+    border-color: rgba(201,168,76,0.6);
+    color: var(--cream);
+    transform: translateX(4px);
+  }
+
+  .option:hover::after { opacity: 1; }
+
+  .option.selected {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.1);
+    color: var(--gold-light);
+  }
+
+  .option .sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  /* 生年月日入力 */
+  .dob-inputs {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .dob-group {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dob-group label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+  }
+
+  .dob-group input {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(201,168,76,0.25);
+    border-radius: 3px;
+    color: var(--cream);
+    font-size: 18px;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 12px;
+    text-align: center;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .dob-group input:focus {
+    border-color: var(--gold);
+  }
+
+  .dob-group input::placeholder {
+    color: rgba(122,106,90,0.5);
+  }
+
+  .dob-sep {
+    color: var(--muted);
+    font-size: 20px;
+    padding-top: 24px;
+  }
+
+  /* テキスト入力 */
+  .text-input {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(201,168,76,0.25);
+    border-radius: 3px;
+    color: var(--cream);
+    font-size: 18px;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 14px 16px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .text-input:focus { border-color: var(--gold); }
+  .text-input::placeholder { color: rgba(122,106,90,0.5); }
+
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  /* 次へボタン */
+  .btn-next {
+    margin-top: 24px;
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, #c9a84c, #8a6a20);
+    border: none;
+    border-radius: 3px;
+    color: var(--ink);
+    font-family: 'Zen Old Mincho', serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .btn-next.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .btn-next:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(201,168,76,0.3);
+  }
+
+  /* ローディング画面 */
+  .loading-screen {
+    text-align: center;
+    padding: 60px 20px;
+  }
+
+  .loading-circle {
+    width: 80px; height: 80px;
+    border: 1px solid rgba(201,168,76,0.2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    margin: 0 auto 32px;
+    animation: spin 1.5s linear infinite;
+  }
+
+  .loading-num {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: 48px;
+    color: var(--gold);
+    margin-bottom: 12px;
+    animation: pulse 1s ease-in-out infinite;
+  }
+
+  .loading-text {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+  }
+
+  /* 結果画面 */
+  .result-screen { text-align: center; }
+
+  .result-badge {
+    width: 100px; height: 100px;
+    border: 1px solid var(--gold);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 24px;
+    position: relative;
+  }
+
+  .result-badge::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 50%;
+  }
+
+  .result-num {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: 52px;
+    color: var(--gold);
+    line-height: 1;
+  }
+
+  .result-title {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    margin-bottom: 8px;
+  }
+
+  .result-name {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: 26px;
+    color: var(--gold-light);
+    margin-bottom: 24px;
+  }
+
+  .result-free {
+    text-align: left;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(201,168,76,0.15);
+    border-radius: 3px;
+    padding: 24px;
+    margin-bottom: 24px;
+    font-size: 14px;
+    line-height: 1.8;
+    color: rgba(245,240,232,0.8);
+  }
+
+  .result-free .tag {
+    display: inline-block;
+    font-size: 10px;
+    color: var(--gold);
+    border: 1px solid rgba(201,168,76,0.4);
+    padding: 2px 8px;
+    border-radius: 2px;
+    letter-spacing: 0.15em;
+    margin-bottom: 12px;
+  }
+
+  /* ペイウォール */
+  .paywall {
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .paywall-header {
+    background: linear-gradient(135deg, rgba(201,168,76,0.15), rgba(201,168,76,0.05));
+    padding: 20px 24px;
+    border-bottom: 1px solid rgba(201,168,76,0.2);
+  }
+
+  .paywall-header h3 {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: 16px;
+    color: var(--gold-light);
+    margin-bottom: 8px;
+  }
+
+  .paywall-items {
+    padding: 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .paywall-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: rgba(245,240,232,0.7);
+  }
+
+  .paywall-item .dot {
+    width: 4px; height: 4px;
+    background: var(--gold);
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .paywall-blur {
+    padding: 16px 24px;
+    filter: blur(4px);
+    user-select: none;
+    font-size: 13px;
+    color: rgba(245,240,232,0.5);
+    line-height: 1.7;
+    pointer-events: none;
+  }
+
+  .btn-pay {
+    display: block;
+    margin: 0 24px 24px;
+    padding: 16px;
+    background: linear-gradient(135deg, #c9a84c, #8a6a20);
+    border: none;
+    border-radius: 3px;
+    color: var(--ink);
+    font-family: 'Zen Old Mincho', serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .btn-pay:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(201,168,76,0.35);
+  }
+
+  .btn-pay .price {
+    font-size: 12px;
+    opacity: 0.8;
+    display: block;
+    margin-top: 2px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 300;
+  }
+
+  /* アニメーション */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- プログレス -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-label" id="progressLabel">1 / 7</div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width: 14%"></div>
+    </div>
+  </div>
+
+  <!-- Q1: 気分 -->
+  <div class="screen active card" id="q1">
+    <div class="step-num">STEP 01</div>
+    <div class="question">今のあなたの気持ちに<br>近いのはどれですか？</div>
+    <div class="options">
+      <button class="option" onclick="selectOption(this, 'q1')">🌤 なんとなくモヤモヤしている</button>
+      <button class="option" onclick="selectOption(this, 'q1')">✨ 何か変わりたい気がする</button>
+      <button class="option" onclick="selectOption(this, 'q1')">🌙 この先どうなるか少し不安</button>
+      <button class="option" onclick="selectOption(this, 'q1')">🔥 今すぐ動きたいエネルギーがある</button>
+    </div>
+    <button class="btn-next" id="next1" onclick="goNext('q1', 'q2', 2, 7)">次へ　→</button>
+  </div>
+
+  <!-- Q2: 季節 -->
+  <div class="screen card" id="q2">
+    <div class="step-num">STEP 02</div>
+    <div class="question">生まれた<em>季節</em>は？</div>
+    <div class="options">
+      <button class="option" onclick="selectOption(this, 'q2')">
+        🌸 春（3月・4月・5月）
+      </button>
+      <button class="option" onclick="selectOption(this, 'q2')">
+        ☀️ 夏（6月・7月・8月）
+      </button>
+      <button class="option" onclick="selectOption(this, 'q2')">
+        🍂 秋（9月・10月・11月）
+      </button>
+      <button class="option" onclick="selectOption(this, 'q2')">
+        ❄️ 冬（12月・1月・2月）
+      </button>
+    </div>
+    <button class="btn-next" id="next2" onclick="goNext('q2', 'q3', 3, 7)">次へ　→</button>
+  </div>
+
+  <!-- Q3: 年代 -->
+  <div class="screen card" id="q3">
+    <div class="step-num">STEP 03</div>
+    <div class="question">あなたの<em>年代</em>は？</div>
+    <div class="options">
+      <button class="option" onclick="selectOption(this, 'q3'); setAge(20)">20代</button>
+      <button class="option" onclick="selectOption(this, 'q3'); setAge(30)">30代</button>
+      <button class="option" onclick="selectOption(this, 'q3'); setAge(40)">40代</button>
+      <button class="option" onclick="selectOption(this, 'q3'); setAge(50)">50代以上</button>
+    </div>
+    <button class="btn-next" id="next3" onclick="goNext('q3', 'q4', 4, 7)">次へ　→</button>
+  </div>
+
+  <!-- Q4: 年齢に応じた悩み（動的） -->
+  <div class="screen card" id="q4">
+    <div class="step-num">STEP 04</div>
+    <div class="question" id="q4text">今、一番気になっていることは？</div>
+    <div class="options" id="q4options"></div>
+    <button class="btn-next" id="next4" onclick="goNext('q4', 'q5', 5, 7)">次へ　→</button>
+  </div>
+
+  <!-- Q5: 生年月日 -->
+  <div class="screen card" id="q5">
+    <div class="step-num">STEP 05</div>
+    <div class="question">生年月日を<br>教えてください</div>
+    <div class="dob-inputs">
+      <div class="dob-group">
+        <label>年</label>
+        <input type="number" id="year" placeholder="1990" min="1940" max="2010" oninput="checkDob()">
+      </div>
+      <div class="dob-sep">/</div>
+      <div class="dob-group" style="flex:0.6">
+        <label>月</label>
+        <input type="number" id="month" placeholder="5" min="1" max="12" oninput="checkDob()">
+      </div>
+      <div class="dob-sep">/</div>
+      <div class="dob-group" style="flex:0.6">
+        <label>日</label>
+        <input type="number" id="day" placeholder="23" min="1" max="31" oninput="checkDob()">
+      </div>
+    </div>
+    <p class="hint">※ 数秘術の計算に使用します</p>
+    <button class="btn-next" id="next5" onclick="goNext('q5', 'q6', 6, 7)">次へ　→</button>
+  </div>
+
+  <!-- Q6: 名前 -->
+  <div class="screen card" id="q6">
+    <div class="step-num">STEP 06</div>
+    <div class="question">最後に、<br>お名前を教えてください</div>
+    <input type="text" class="text-input" id="nameInput" placeholder="例：さくら" oninput="checkName()" maxlength="20">
+    <p class="hint">※ ニックネームでもOKです</p>
+    <button class="btn-next" id="next6" onclick="startLoading()">結果を見る　→</button>
+  </div>
+
+  <!-- ローディング -->
+  <div class="screen" id="loading">
+    <div class="loading-screen">
+      <div class="loading-circle"></div>
+      <div class="loading-num" id="loadingNum">—</div>
+      <div class="loading-text">運命数を計算しています...</div>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <div class="screen" id="result">
+    <div class="result-screen">
+      <div class="result-badge">
+        <div class="result-num" id="resultNum">—</div>
+      </div>
+      <div class="result-title">あなたの運命数</div>
+      <div class="result-name" id="resultName"></div>
+
+      <div class="result-free">
+        <div class="tag">基本性格　無料</div>
+        <div id="resultText"></div>
+      </div>
+
+      <!-- ペイウォール -->
+      <div class="paywall">
+        <div class="paywall-header">
+          <h3>🔮 詳細鑑定レポート</h3>
+          <div style="font-size:12px; color: var(--muted);">あなただけの完全鑑定を解放する</div>
+        </div>
+        <div class="paywall-items">
+          <div class="paywall-item"><div class="dot"></div>2026年の運気の流れと転機の時期</div>
+          <div class="paywall-item"><div class="dot"></div>恋愛・結婚に向いている相手の数字</div>
+          <div class="paywall-item"><div class="dot"></div>仕事・金運を上げる行動パターン</div>
+          <div class="paywall-item"><div class="dot"></div>避けるべき日・チャンスの日カレンダー</div>
+        </div>
+        <div class="paywall-blur">
+          2026年、あなたには大きな転機が訪れます。特に◯月と◯月は人生を左右する重要な選択が......この時期に動くべきか、待つべきか。答えはあなたの運命数が示しています。
+        </div>
+        <button class="btn-pay">
+          詳細鑑定を見る
+          <span class="price">¥480 — 買い切り</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let userAge = 30;
+  let destinyNum = 1;
+
+  const ageQuestions = {
+    20: {
+      text: '今、一番気になっていることは？',
+      options: ['💕 恋愛・好きな人のこと', '🎯 将来の方向性・やりたいこと', '👥 友人・人間関係のこと', '💰 お金・将来の不安']
+    },
+    30: {
+      text: '今、一番気になっていることは？',
+      options: ['💍 結婚・パートナーのこと', '📈 キャリア・転職のこと', '💰 お金・収入を増やしたい', '🏠 家族・ライフスタイルのこと']
+    },
+    40: {
+      text: '今、一番気になっていることは？',
+      options: ['🔄 人生の転機・変化のタイミング', '👨‍👩‍👧 家族・子どもとの関係', '💼 仕事のやりがい・次のステージ', '❤️‍🩹 健康・体のこと']
+    },
+    50: {
+      text: '今、一番気になっていることは？',
+      options: ['🌅 これからの人生設計', '👨‍👩‍👧‍👦 家族・人間関係の整理', '💴 老後・お金のこと', '🌿 健康・生きがいのこと']
+    }
+  };
+
+  const destinyProfiles = {
+    1: { name: '先駆者', text: '強い意志と独立心を持つ生まれながらのリーダー。自分の道を切り開く力があり、困難な状況でも前向きに立ち向かえます。ただし頑固になりすぎると周囲との摩擦が生まれることも。' },
+    2: { name: '調和者', text: '繊細な感受性と共感力を持つ平和の使者。人の気持ちを読む力が高く、チームをまとめる調整役として輝きます。自分の意見を押し込めすぎないよう注意して。' },
+    3: { name: '表現者', text: '豊かな創造性と明るいエネルギーで場を輝かせる存在。言葉・芸術・コミュニケーションに天賦の才があります。飽きっぽい面があるので、継続することが成功の鍵。' },
+    4: { name: '建築者', text: '堅実で責任感が強く、着実に積み上げる力の持ち主。信頼性が高く、長期的なプロジェクトや組織の基盤を作るのが得意。柔軟性を持つことでさらに大きな飛躍が。' },
+    5: { name: '冒険者', text: '自由と変化を愛し、好奇心旺盛な魂の持ち主。新しい経験や人との出会いで才能が開花します。一か所にとどまらず、変化を恐れないことがあなたの強み。' },
+    6: { name: '養育者', text: '深い愛情と責任感で周囲を支える存在。家族・友人・コミュニティのために尽くす姿が人を惹きつけます。自分自身を大切にすることも忘れずに。' },
+    7: { name: '探求者', text: '深い洞察力と内省する力を持つ精神の探求者。表面的なことより本質を追い求め、独自の世界観を持ちます。孤独を恐れず、それがあなたの最大の強みになる。' },
+    8: { name: '支配者', text: '強力な実行力と物質的な成功を引き寄せる力の持ち主。ビジネスや組織のトップに立つ資質があります。権力への執着を手放すとき、真の豊かさが訪れます。' },
+    9: { name: '完成者', text: '広い視野と深い思いやりを持つ人類の奉仕者。芸術・哲学・人道的な分野で輝く魂です。手放すことを学ぶとき、あなたのサイクルが完成し新たな扉が開きます。' },
+    11: { name: 'ビジョナリー', text: '直感と霊的な感受性を持つマスターナンバーの持ち主。理想を現実にする特別な使命があります。過敏になりすぎず、接地することがあなたの安定をもたらします。' },
+    22: { name: 'マスタービルダー', text: '大きなビジョンを現実に落とし込む力を持つ最強のマスターナンバー。社会全体に影響を与える仕事を成し遂げる可能性があります。責任の重さと向き合い続けることが使命です。' }
+  };
+
+  function selectOption(el, qId) {
+    document.querySelectorAll(`#${qId} .option`).forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById(`next${qId.replace('q','')}`)?.classList.add('active');
+  }
+
+  function setAge(age) {
+    userAge = age;
+    const aq = ageQuestions[age];
+    document.getElementById('q4text').textContent = aq.text;
+    const container = document.getElementById('q4options');
+    container.innerHTML = '';
+    aq.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'option';
+      btn.textContent = opt;
+      btn.onclick = () => selectOption(btn, 'q4');
+      container.appendChild(btn);
+    });
+  }
+
+  function goNext(fromId, toId, step, total) {
+    document.getElementById(fromId).classList.remove('active');
+    const next = document.getElementById(toId);
+    next.classList.add('active');
+    // アニメーションリセット
+    next.style.animation = 'none';
+    next.offsetHeight;
+    next.style.animation = 'fadeUp 0.5s ease forwards';
+    next.style.opacity = '0';
+    setTimeout(() => { next.style.opacity = ''; }, 10);
+
+    updateProgress(step, total);
+  }
+
+  function updateProgress(step, total) {
+    document.getElementById('progressLabel').textContent = `${step} / ${total}`;
+    document.getElementById('progressFill').style.width = `${(step/total)*100}%`;
+  }
+
+  function checkDob() {
+    const y = document.getElementById('year').value;
+    const m = document.getElementById('month').value;
+    const d = document.getElementById('day').value;
+    if (y && m && d && y.length === 4) {
+      document.getElementById('next5').classList.add('active');
+    }
+  }
+
+  function checkName() {
+    const n = document.getElementById('nameInput').value.trim();
+    document.getElementById('next6').classList[n ? 'add' : 'remove']('active');
+  }
+
+  function calcDestiny(y, m, d) {
+    let sum = String(y).split('').reduce((a,b)=>a+parseInt(b),0)
+            + String(m).split('').reduce((a,b)=>a+parseInt(b),0)
+            + String(d).split('').reduce((a,b)=>a+parseInt(b),0);
+    while (sum > 9 && sum !== 11 && sum !== 22) {
+      sum = String(sum).split('').reduce((a,b)=>a+parseInt(b),0);
+    }
+    return sum;
+  }
+
+  function startLoading() {
+    const name = document.getElementById('nameInput').value.trim();
+    if (!name) return;
+
+    const y = parseInt(document.getElementById('year').value);
+    const m = parseInt(document.getElementById('month').value);
+    const d = parseInt(document.getElementById('day').value);
+    destinyNum = calcDestiny(y, m, d);
+
+    document.getElementById('q6').classList.remove('active');
+    document.getElementById('progressWrap').style.opacity = '0';
+    const loadingEl = document.getElementById('loading');
+    loadingEl.classList.add('active');
+
+    // 数字カウントアップ演出
+    let count = 0;
+    const interval = setInterval(() => {
+      count = Math.floor(Math.random() * 22) + 1;
+      document.getElementById('loadingNum').textContent = count;
+    }, 100);
+
+    setTimeout(() => {
+      clearInterval(interval);
+      document.getElementById('loadingNum').textContent = destinyNum;
+      setTimeout(() => showResult(name), 800);
+    }, 2800);
+  }
+
+  function showResult(name) {
+    document.getElementById('loading').classList.remove('active');
+    const resultEl = document.getElementById('result');
+    resultEl.classList.add('active');
+
+    const profile = destinyProfiles[destinyNum] || destinyProfiles[1];
+
+    document.getElementById('resultNum').textContent = destinyNum;
+    document.getElementById('resultName').textContent = `${name}さんは「${profile.name}」`;
+    document.getElementById('resultText').textContent = profile.text;
+  }
+
+  // Q4の初期化
+  setAge(30);
+</script>
+</body>
+</html>
